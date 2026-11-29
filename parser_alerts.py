@@ -10,6 +10,8 @@ parser_alerts.py — фильтр каналов-парсеров для signal-
 
 Переменные окружения (все необязательные, кроме PUSHOVER_* для режима live):
     PUSHOVER_TOKEN, PUSHOVER_USER   - ключи Pushover
+    PARSER_DISABLE=...     каналы-выключены (подстроки через запятую; по умолчанию neutral trade,
+                           gate | feed, splash, kormushka, fair / last; пусто = все включены)
     PARSER_ALERTS_MODE              - shadow (по умолчанию: только лог) | live (слать пуши)
     PARSER_LOG_ALL                  - 1: писать в лог каждый разобранный пост (по умолчанию 1 в shadow, 0 в live)
     PARSER_DEDUPE_SECONDS           - не чаще одного пуша на тикер за N секунд (600)
@@ -57,6 +59,9 @@ def _env_f(name: str, default: float) -> float:
 
 
 MODE = os.getenv("PARSER_ALERTS_MODE", "shadow").lower()
+# Отключённые каналы (подстроки названия, через запятую). Пустое значение = включить всё.
+DISABLED = [x.strip().lower() for x in os.getenv(
+    "PARSER_DISABLE", "neutral trade,gate | feed,splash,kormushka,fair / last").split(",") if x.strip()]
 LOG_ALL = os.getenv("PARSER_LOG_ALL", "1" if MODE == "shadow" else "0") == "1"
 PUSHOVER_TOKEN = os.getenv("PUSHOVER_TOKEN", "")
 PUSHOVER_USER = os.getenv("PUSHOVER_USER", "")
@@ -351,6 +356,8 @@ def evaluate(chan_title: str, text: str) -> Optional[Result]:
     t = chan_title.lower()
     for needle, rule in RULES:
         if needle in t:
+            if needle in DISABLED:
+                return None
             return rule(chan_title, text)
     return None
 
@@ -455,6 +462,7 @@ def register(client) -> None:
 # Тексты ниже воспроизведены со скринов реальных постов.
 
 if __name__ == "__main__":
+    DISABLED.clear()  # самопроверка прогоняет все правила
     nda_oura = """OURA
          | Price   | Funding
 ----------------------------
